@@ -96,7 +96,16 @@ def test_ignored_directories_are_excluded(tmp_path):
         encoding="utf-8",
     )
 
-    for directory in [".git", ".venv", "node_modules"]:
+    for directory in [
+            ".git",
+            ".venv",
+            "node_modules",
+            ".ssh",
+            ".aws",
+            ".azure",
+            ".gnupg",
+            ".terraform",
+        ]:
         ignored = tmp_path / directory
         ignored.mkdir()
         (ignored / "hidden.py").write_text(

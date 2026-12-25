@@ -65,7 +65,12 @@ IGNORED_DIRECTORIES = {
     "dist",
     "build",
     ".pytest_cache",
-    ".mypy_cache"
+    ".mypy_cache",
+    ".ssh",
+    ".aws",
+    ".azure",
+    ".gnupg",
+    ".terraform",
 }
 
 
