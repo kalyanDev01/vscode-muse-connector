@@ -7,15 +7,42 @@ mcp = FastMCP(name="Muse AI VS Code Connector")
 
 IGNORED_FILES = {
     ".env",
-    ".env.local",
-    ".env.development",
-    ".env.production",
-    ".env.test",
     "credentials.json",
     "secrets.json",
     "id_rsa",
     "id_ed25519"
 }
+
+
+SENSITIVE_FILE_PATTERNS = (
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "*.keystore",
+    "*.jks",
+    "*secret*",
+    "*credential*",
+    "*password*",
+    "*token*"
+)
+
+import fnmatch
+
+
+def is_sensitive_file(filename: str) -> bool:
+    """Check whether a filename matches sensitive-file rules."""
+
+    filename = filename.lower()
+
+    if filename in IGNORED_FILES:
+        return True
+
+    return any(
+        fnmatch.fnmatch(filename, pattern)
+        for pattern in SENSITIVE_FILE_PATTERNS
+    )
 
 IGNORED_DIRECTORIES = {
     ".git",
@@ -47,7 +74,7 @@ def get_safe_project_files(root: Path):
 
         directories[:] = [
             name for name in directories
-            if name not in IGNORED_DIRECTORIES
+            if name.lower() not in IGNORED_DIRECTORIES
             and not (current_path / name).is_symlink()
         ]
 
@@ -59,7 +86,7 @@ def get_safe_project_files(root: Path):
 
             if (
                 not file_path.is_symlink()
-                and filename.lower() not in IGNORED_FILES
+                and not is_sensitive_file(filename)
             ):
                 yield file_path
 
@@ -81,16 +108,12 @@ def analyse_project_structure(project_path: str) -> str:
     if not root.is_dir():
         return f"Error: Not a directory: {root}"
 
-    ignored = {
-        ".git", ".venv", "venv", "node_modules",
-        "__pycache__", ".idea", "dist", "build"
-    }
+    
 
     lines = [f"Project: {root}", ""]
 
-    for path in sorted(get_safe_project_files(root)):
-        if any(part in ignored for part in path.relative_to(root).parts):
-            continue
+    for path in get_safe_project_files(root):
+        
 
         relative = path.relative_to(root)
         depth = len(relative.parts) - 1
@@ -124,7 +147,7 @@ def read_source_file(project_root: str, file_path: str) -> str:
     except ValueError:
         return "Error: Access outside the project directory is not allowed."
 
-    if target.name.lower() in IGNORED_FILES:
+    if is_sensitive_file(target.name):
         return "Error: Access to sensitive files is not allowed."
 
     if not target.is_file():
@@ -165,14 +188,11 @@ def list_project_source_files(project_path: str) -> str:
 
     root = Path(project_path).resolve()
 
+
     if not root.exists() or not root.is_dir():
         return "Error: Invalid project directory."
 
-    ignored = {
-        ".git", ".venv", "venv", "node_modules",
-        "__pycache__", ".idea", "dist", "build",
-        ".pytest_cache", ".mypy_cache"
-    }
+    
 
     supported_extensions = {
         ".java", ".py", ".js", ".jsx",
@@ -182,12 +202,9 @@ def list_project_source_files(project_path: str) -> str:
 
     results = []
 
-    for path in sorted(get_safe_project_files(root)):
+    for path in get_safe_project_files(root):
 
         relative = path.relative_to(root)
-
-        if any(part in ignored for part in relative.parts):
-            continue
 
         if path.is_file() and path.suffix.lower() in supported_extensions:
             results.append(
@@ -226,11 +243,7 @@ def analyse_entire_project(
     if not 1 <= max_total_kb <= 2000:
         return "Error: max_total_kb must be between 1 and 2000."
 
-    ignored = {
-        ".git", ".venv", "venv", "node_modules",
-        "__pycache__", ".idea", "dist", "build",
-        ".pytest_cache", ".mypy_cache"
-    }
+    
 
     supported_extensions = {
         ".java", ".py", ".js", ".jsx",
@@ -243,12 +256,9 @@ def analyse_entire_project(
     processed_files = 0
     output = [f"PROJECT CONTEXT: {root}\n"]
 
-    for path in sorted(get_safe_project_files(root)):
+    for path in get_safe_project_files(root):
 
         relative = path.relative_to(root)
-
-        if any(part in ignored for part in relative.parts):
-            continue
 
         if not path.is_file() or path.suffix.lower() not in supported_extensions:
             continue
