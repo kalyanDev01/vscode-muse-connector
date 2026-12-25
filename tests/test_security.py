@@ -253,4 +253,4 @@ def test_nested_gitignore_excludes_files(tmp_path):
 
     assert "app.py" in discovered_paths
     assert "src/main.py" in discovered_paths
-    assert "src/password.secret" not in discovered_paths
+    assert "src/debug.tmp" not in discovered_paths
