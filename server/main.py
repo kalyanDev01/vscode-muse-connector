@@ -5,6 +5,63 @@ from fastmcp import FastMCP
 # Create the MCP server first
 mcp = FastMCP(name="Muse AI VS Code Connector")
 
+IGNORED_FILES = {
+    ".env",
+    ".env.local",
+    ".env.development",
+    ".env.production",
+    ".env.test",
+    "credentials.json",
+    "secrets.json",
+    "id_rsa",
+    "id_ed25519"
+}
+
+IGNORED_DIRECTORIES = {
+    ".git",
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    ".idea",
+    "dist",
+    "build",
+    ".pytest_cache",
+    ".mypy_cache"
+}
+
+
+def get_safe_project_files(root: Path):
+    """Find project files and directories without following symbolic links."""
+
+    import os
+
+    root = root.resolve()
+
+    for current_dir, directories, filenames in os.walk(
+        root,
+        topdown=True,
+        followlinks=False
+    ):
+        current_path = Path(current_dir)
+
+        directories[:] = [
+            name for name in directories
+            if name not in IGNORED_DIRECTORIES
+            and not (current_path / name).is_symlink()
+        ]
+
+        for directory in directories:
+            yield current_path / directory
+
+        for filename in filenames:
+            file_path = current_path / filename
+
+            if (
+                not file_path.is_symlink()
+                and filename.lower() not in IGNORED_FILES
+            ):
+                yield file_path
 
 @mcp.tool()
 def say_hello(name: str) -> str:
@@ -31,7 +88,7 @@ def analyse_project_structure(project_path: str) -> str:
 
     lines = [f"Project: {root}", ""]
 
-    for path in sorted(root.rglob("*")):
+    for path in sorted(get_safe_project_files(root)):
         if any(part in ignored for part in path.relative_to(root).parts):
             continue
 
@@ -66,6 +123,9 @@ def read_source_file(project_root: str, file_path: str) -> str:
         target.relative_to(root)
     except ValueError:
         return "Error: Access outside the project directory is not allowed."
+
+    if target.name.lower() in IGNORED_FILES:
+        return "Error: Access to sensitive files is not allowed."
 
     if not target.is_file():
         return "Error: Source file does not exist."
@@ -122,7 +182,7 @@ def list_project_source_files(project_path: str) -> str:
 
     results = []
 
-    for path in sorted(root.rglob("*")):
+    for path in sorted(get_safe_project_files(root)):
 
         relative = path.relative_to(root)
 
@@ -183,7 +243,7 @@ def analyse_entire_project(
     processed_files = 0
     output = [f"PROJECT CONTEXT: {root}\n"]
 
-    for path in sorted(root.rglob("*")):
+    for path in sorted(get_safe_project_files(root)):
 
         relative = path.relative_to(root)
 
