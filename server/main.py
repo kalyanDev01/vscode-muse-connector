@@ -1,5 +1,8 @@
 
+import fnmatch
+import os
 from pathlib import Path
+
 from fastmcp import FastMCP
 
 # Create the MCP server first
@@ -28,8 +31,6 @@ SENSITIVE_FILE_PATTERNS = (
     "*token*"
 )
 
-import fnmatch
-
 
 def is_sensitive_file(filename: str) -> bool:
     """Check whether a filename matches sensitive-file rules."""
@@ -43,6 +44,7 @@ def is_sensitive_file(filename: str) -> bool:
         fnmatch.fnmatch(filename, pattern)
         for pattern in SENSITIVE_FILE_PATTERNS
     )
+
 
 IGNORED_DIRECTORIES = {
     ".git",
@@ -60,8 +62,6 @@ IGNORED_DIRECTORIES = {
 
 def get_safe_project_files(root: Path):
     """Find project files and directories without following symbolic links."""
-
-    import os
 
     root = root.resolve()
 
@@ -89,6 +89,7 @@ def get_safe_project_files(root: Path):
                 and not is_sensitive_file(filename)
             ):
                 yield file_path
+
 
 @mcp.tool()
 def say_hello(name: str) -> str:
