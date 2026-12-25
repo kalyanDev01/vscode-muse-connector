@@ -27,7 +27,7 @@ The connector allows compatible MCP clients to inspect project structure, discov
 Clone the repository:
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
+git clone https://github.com/kalyanDev01/vscode-muse-connector.git
 cd vscode-muse-connector
 ```
 
