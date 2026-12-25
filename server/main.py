@@ -13,7 +13,16 @@ IGNORED_FILES = {
     "credentials.json",
     "secrets.json",
     "id_rsa",
-    "id_ed25519"
+    "id_ed25519",
+    "id_ecdsa",
+    "id_dsa",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    ".git-credentials",
+    "known_hosts",
+    "authorized_keys",
+    "terraform.tfstate",
 }
 
 

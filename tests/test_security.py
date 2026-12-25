@@ -14,6 +14,15 @@ from server.main import is_sensitive_file, read_source_file
         "database.p12",
         "auth_token.txt",
         "user_password.txt",
+        "id_ecdsa",
+        "id_dsa",
+        ".netrc",
+        ".npmrc",
+        ".pypirc",
+        ".git-credentials",
+        "known_hosts",
+        "authorized_keys",
+        "terraform.tfstate",
     ],
 )
 def test_sensitive_files_are_detected(filename):
@@ -41,6 +50,25 @@ def test_sensitive_file_read_is_blocked(tmp_path):
         str(tmp_path),
         "credentials.json",
     )
+
+    assert result == "Error: Access to sensitive files is not allowed."
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        ".netrc",
+        ".npmrc",
+        ".pypirc",
+        ".git-credentials",
+        "id_ecdsa",
+        "terraform.tfstate",
+    ],
+)
+def test_additional_sensitive_files_cannot_be_read(tmp_path, filename):
+    secret_file = tmp_path / filename
+    secret_file.write_text("dummy-secret", encoding="utf-8")
+
+    result = read_source_file(str(tmp_path), filename)
 
     assert result == "Error: Access to sensitive files is not allowed."
 
