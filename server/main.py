@@ -1,9 +1,9 @@
-
 import fnmatch
 import os
 from pathlib import Path
 
 from fastmcp import FastMCP
+from pathspec import PathSpec
 
 # Create the MCP server first
 mcp = FastMCP(name="Muse AI VS Code Connector")
@@ -73,11 +73,12 @@ IGNORED_DIRECTORIES = {
     ".terraform",
 }
 
+def load_gitignore_patterns(
+    root: Path
+) -> list[tuple[Path, PathSpec]]:
+    """Load root and nested Git ignore files."""
 
-def get_safe_project_files(root: Path):
-    """Find project files and directories without following symbolic links."""
-
-    root = root.resolve()
+    all_patterns = []
 
     for current_dir, directories, filenames in os.walk(
         root,
@@ -92,6 +93,70 @@ def get_safe_project_files(root: Path):
             and not (current_path / name).is_symlink()
         ]
 
+        if ".gitignore" not in filenames:
+            continue
+
+        gitignore_path = current_path / ".gitignore"
+
+        try:
+            lines = gitignore_path.read_text(
+                encoding="utf-8"
+            ).splitlines()
+
+            spec = PathSpec.from_lines("gitignore", lines)
+            all_patterns.append((current_path, spec))
+
+        except (OSError, UnicodeDecodeError):
+            continue
+
+    return all_patterns
+
+
+def is_gitignored(
+    path: Path,
+    root: Path,
+    patterns: list[tuple[Path, PathSpec]]
+) -> bool:
+    """Check ignore rules from the root and nested directories."""
+
+    for ignore_dir, spec in patterns:
+        try:
+            relative_path = path.relative_to(ignore_dir).as_posix()
+        except ValueError:
+            continue
+
+        if path.is_dir():
+            relative_path += "/"
+
+        if spec.match_file(relative_path):
+            return True
+
+    return False
+
+def get_safe_project_files(root: Path):
+    """Find project files and directories without following symbolic links."""
+
+    root = root.resolve()
+    gitignore_patterns = load_gitignore_patterns(root)
+
+    for current_dir, directories, filenames in os.walk(
+        root,
+        topdown=True,
+        followlinks=False
+    ):
+        current_path = Path(current_dir)
+
+        directories[:] = [
+            name for name in directories
+            if name.lower() not in IGNORED_DIRECTORIES
+            and not (current_path / name).is_symlink()
+            and not is_gitignored(
+                current_path / name,
+                root,
+                gitignore_patterns
+            )
+        ]
+
         for directory in directories:
             yield current_path / directory
 
@@ -101,6 +166,11 @@ def get_safe_project_files(root: Path):
             if (
                 not file_path.is_symlink()
                 and not is_sensitive_file(filename)
+                and not is_gitignored(
+                    file_path,
+                    root,
+                    gitignore_patterns
+                )
             ):
                 yield file_path
 

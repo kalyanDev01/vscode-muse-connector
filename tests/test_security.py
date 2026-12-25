@@ -1,7 +1,10 @@
 import pytest
 
-from server.main import is_sensitive_file, read_source_file
-
+from server.main import (
+    get_safe_project_files,
+    is_sensitive_file,
+    read_source_file,
+)
 
 @pytest.mark.parametrize(
     "filename",
@@ -87,7 +90,6 @@ def test_path_traversal_is_blocked(tmp_path):
 
     assert result == "Error: Access outside the project directory is not allowed."
 
-from server.main import get_safe_project_files
 
 
 def test_ignored_directories_are_excluded(tmp_path):
@@ -151,3 +153,104 @@ def test_symbolic_links_are_excluded(tmp_path):
 
     assert (project / "app.py").resolve() in discovered_paths
     assert (external / "secret.py").resolve() not in discovered_paths
+
+def test_gitignore_excludes_directories(tmp_path):
+    (tmp_path / ".gitignore").write_text(
+        "logs/\n",
+        encoding="utf-8",
+    )
+
+    (tmp_path / "app.py").write_text(
+        "print('hello')",
+        encoding="utf-8",
+    )
+
+    logs_dir = tmp_path / "logs"
+    logs_dir.mkdir()
+
+    (logs_dir / "hidden.py").write_text(
+        "print('hidden')",
+        encoding="utf-8",
+    )
+
+    discovered = list(get_safe_project_files(tmp_path))
+    discovered_names = [path.name for path in discovered]
+
+    assert "app.py" in discovered_names
+    assert "logs" not in discovered_names
+    assert "hidden.py" not in discovered_names
+
+def test_gitignore_excludes_files(tmp_path):
+    (tmp_path / ".gitignore").write_text(
+        "*.log\n",
+        encoding="utf-8",
+    )
+
+    (tmp_path / "app.py").write_text(
+        "print('hello')",
+        encoding="utf-8",
+    )
+
+    (tmp_path / "debug.log").write_text(
+        "dummy log",
+        encoding="utf-8",
+    )
+
+    discovered = list(get_safe_project_files(tmp_path))
+    discovered_names = [path.name for path in discovered]
+
+    assert "app.py" in discovered_names
+    assert "debug.log" not in discovered_names
+
+def test_gitignore_allows_negated_files(tmp_path):
+    (tmp_path / ".gitignore").write_text(
+        "*.log\n!important.log\n",
+        encoding="utf-8",
+    )
+
+    (tmp_path / "debug.log").write_text(
+        "debug",
+        encoding="utf-8",
+    )
+
+    (tmp_path / "important.log").write_text(
+        "important",
+        encoding="utf-8",
+    )
+
+    discovered = list(get_safe_project_files(tmp_path))
+    discovered_names = [path.name for path in discovered]
+
+    assert "debug.log" not in discovered_names
+    assert "important.log" in discovered_names
+
+def test_nested_gitignore_excludes_files(tmp_path):
+    (tmp_path / "app.py").write_text(
+        "print('hello')",
+        encoding="utf-8",
+    )
+
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+
+    (src_dir / ".gitignore").write_text(
+        "*.tmp\n",
+        encoding="utf-8",
+    )
+
+    (src_dir / "main.py").write_text(
+        "print('safe')",
+        encoding="utf-8",
+    )
+
+    (src_dir / "debug.tmp").write_text(
+        "dummy secret",
+        encoding="utf-8",
+    )
+
+    discovered = list(get_safe_project_files(tmp_path))
+    discovered_paths = [path.relative_to(tmp_path).as_posix() for path in discovered]
+
+    assert "app.py" in discovered_paths
+    assert "src/main.py" in discovered_paths
+    assert "src/password.secret" not in discovered_paths
